@@ -1,0 +1,268 @@
+{
+  "service": {
+    "name": "IA Knowledge Microservice",
+    "version": "1.0.0",
+    "description": "Contrato de integracao para consumo da API por aplicacoes externas.",
+    "base_url": "http://localhost:8000",
+    "healthcheck": "/health",
+    "documentation": "/docs",
+    "openapi": "/openapi.json"
+  },
+  "authentication": {
+    "type": "none",
+    "required": false
+  },
+  "defaults": {
+    "timeout_seconds": 120,
+    "headers_json": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "headers_multipart": {
+      "Accept": "application/json",
+      "Content-Type": "multipart/form-data"
+    }
+  },
+  "collections_rule": {
+    "strategy": "one_collection_per_disciplina",
+    "input_field": "codigo_disciplina",
+    "normalization": "uppercase_alphanumeric",
+    "example": {
+      "input": "comp-101",
+      "normalized_collection": "COMP101"
+    }
+  },
+  "endpoints": [
+    {
+      "name": "healthcheck",
+      "method": "GET",
+      "path": "/health",
+      "request": {
+        "headers": {
+          "Accept": "application/json"
+        }
+      },
+      "responses": {
+        "200": {
+          "body": {
+            "status": "ok"
+          }
+        }
+      }
+    },
+    {
+      "name": "upload_pdf",
+      "method": "POST",
+      "path": "/upload",
+      "request": {
+        "content_type": "multipart/form-data",
+        "form_fields": [
+          {
+            "name": "arquivo",
+            "type": "file",
+            "required": true,
+            "allowed_extensions": [
+              ".pdf"
+            ],
+            "mime_types": [
+              "application/pdf",
+              "application/x-pdf"
+            ]
+          },
+          {
+            "name": "nome_professor",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "nome_disciplina",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "codigo_disciplina",
+            "type": "string",
+            "required": true,
+            "example": "COMP101"
+          }
+        ],
+        "curl_example": "curl -X POST 'http://localhost:8000/upload' -H 'accept: application/json' -F 'arquivo=@./docs/rede.pdf;type=application/pdf' -F 'nome_professor=Prof. Redes' -F 'nome_disciplina=Redes de Computadores' -F 'codigo_disciplina=COMP101'"
+      },
+      "responses": {
+        "200": {
+          "body": {
+            "id": 2,
+            "quantidade_chunks": 1,
+            "collection": "COMP101",
+            "status": "processed"
+          }
+        },
+        "200_idempotent": {
+          "body": {
+            "id": 2,
+            "quantidade_chunks": 1,
+            "collection": "COMP101",
+            "status": "already_processed"
+          }
+        },
+        "422": {
+          "body": {
+            "detail": "Apenas arquivos PDF sao permitidos"
+          }
+        },
+        "500": {
+          "body": {
+            "detail": "Erro interno do servidor"
+          }
+        }
+      }
+    },
+    {
+      "name": "list_documents_by_disciplina",
+      "method": "GET",
+      "path": "/documents/{codigo_disciplina}",
+      "path_params": [
+        {
+          "name": "codigo_disciplina",
+          "type": "string",
+          "required": true,
+          "example": "COMP101"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Accept": "application/json"
+        }
+      },
+      "responses": {
+        "200": {
+          "body": [
+            {
+              "id": 1,
+              "nome_documento": "COMP101_teste_real.pdf",
+              "nome_professor": "Prof. Redes",
+              "nome_disciplina": "Redes de Computadores",
+              "codigo_disciplina": "COMP101",
+              "collection_name": "COMP101",
+              "quantidade_chunks": 1,
+              "created_at": "2026-07-08T14:23:54"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "chat",
+      "method": "POST",
+      "path": "/chat",
+      "request": {
+        "content_type": "application/json",
+        "body": {
+          "codigo_disciplina": "COMP101",
+          "pergunta": "O que e TCP?"
+        },
+        "curl_example": "curl -X POST 'http://localhost:8000/chat' -H 'accept: application/json' -H 'Content-Type: application/json' -d '{\"codigo_disciplina\":\"COMP101\",\"pergunta\":\"O que e TCP?\"}'"
+      },
+      "responses": {
+        "200": {
+          "body": {
+            "resposta": "TCP e um protocolo orientado a conexao usado para comunicacao confiavel em redes IP."
+          }
+        },
+        "404": {
+          "body": {
+            "detail": "Collection COMP101 nao encontrada"
+          }
+        },
+        "422": {
+          "body": {
+            "detail": "codigo_disciplina e pergunta sao obrigatorios"
+          }
+        },
+        "500": {
+          "body": {
+            "detail": "Erro interno do servidor"
+          }
+        }
+      }
+    },
+    {
+      "name": "summary",
+      "method": "POST",
+      "path": "/summary",
+      "request": {
+        "content_type": "application/json",
+        "body": {
+          "codigo_disciplina": "COMP101"
+        },
+        "curl_example": "curl -X POST 'http://localhost:8000/summary' -H 'accept: application/json' -H 'Content-Type: application/json' -d '{\"codigo_disciplina\":\"COMP101\"}'"
+      },
+      "responses": {
+        "200": {
+          "body": {
+            "resumo": "Resumo geral da disciplina baseado na collection COMP101."
+          }
+        },
+        "404": {
+          "body": {
+            "detail": "Collection COMP101 nao encontrada"
+          }
+        },
+        "422": {
+          "body": {
+            "detail": "codigo_disciplina e obrigatorio"
+          }
+        },
+        "500": {
+          "body": {
+            "detail": "Erro interno do servidor"
+          }
+        }
+      }
+    }
+  ],
+  "integration_flow": [
+    {
+      "step": 1,
+      "action": "POST /upload",
+      "result": "documento processado e embeddings inseridos na collection da disciplina"
+    },
+    {
+      "step": 2,
+      "action": "POST /chat",
+      "result": "resposta contextual com base apenas na collection da disciplina"
+    },
+    {
+      "step": 3,
+      "action": "POST /summary",
+      "result": "resumo geral com base apenas na collection da disciplina"
+    },
+    {
+      "step": 4,
+      "action": "GET /documents/{codigo_disciplina}",
+      "result": "consulta dos documentos associados a disciplina"
+    }
+  ],
+  "retry_and_error_handling": {
+    "retryable_status_codes": [
+      500,
+      502,
+      503,
+      504
+    ],
+    "non_retryable_status_codes": [
+      400,
+      404,
+      409,
+      422
+    ],
+    "retry_policy": {
+      "max_attempts": 1,
+      "backoff_seconds": [
+        1,
+        2,
+        4
+      ]
+    }
+  }
+}
